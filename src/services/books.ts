@@ -1,6 +1,10 @@
 import { ObjectId, type Filter } from 'mongodb';
 import { getDb } from '../db/mongo.js';
-import type { BookCategory, ListBooksQuery } from '../schemas/book.js';
+import type {
+  BookCategory,
+  CreateBookInput,
+  ListBooksQuery,
+} from '../schemas/book.js';
 import { escapeRegex } from '../utils/regex.js';
 
 export type BookDocument = {
@@ -54,4 +58,32 @@ export async function findBookById(id: string) {
   }
 
   return booksCollection().findOne({ _id: new ObjectId(id) });
+}
+
+export type CreateBookRecordInput = CreateBookInput & {
+  addedBy: BookDocument['addedBy'];
+};
+
+export async function createBook(input: CreateBookRecordInput) {
+  const now = new Date();
+
+  const document: BookDocument = {
+    title: input.title,
+    author: input.author,
+    category: input.category,
+    imageUrl: input.imageUrl,
+    description: input.description,
+    totalCopies: input.totalCopies,
+    availableCopies: input.totalCopies,
+    addedBy: input.addedBy,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const result = await booksCollection().insertOne(document);
+
+  return {
+    ...document,
+    _id: result.insertedId,
+  };
 }
