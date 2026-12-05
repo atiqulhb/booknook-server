@@ -1,7 +1,17 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
-import { createBookSchema, listBooksQuerySchema, objectIdSchema } from '../schemas/book.js';
-import { createBook, findBookById, listBooks } from '../services/books.js';
+import {
+  createBookSchema,
+  listBooksQuerySchema,
+  objectIdSchema,
+  updateBookSchema,
+} from '../schemas/book.js';
+import {
+  createBook,
+  findBookById,
+  listBooks,
+  updateBookAsOwner,
+} from '../services/books.js';
 import { sendError, sendSuccess } from '../utils/http.js';
 
 export const booksRouter = Router();
@@ -37,6 +47,61 @@ booksRouter.post('/', requireAuth, async (req, res) => {
   });
 
   sendSuccess(res, book, 201);
+});
+
+booksRouter.patch('/:id', requireAuth, async (req, res) => {
+  const idParsed = objectIdSchema.safeParse(req.params.id);
+
+  if (!idParsed.success) {
+    sendError(res, 400, 'VALIDATION_ERROR', 'Invalid book id.');
+    return;
+  }
+
+  const bodyParsed = updateBookSchema.safeParse(req.body);
+
+  if (!bodyParsed.success) {
+    sendError(
+      res,
+      400,
+      'VALIDATION_ERROR',
+      'Please check the book details and try again.',
+      bodyParsed.error.issues,
+    );
+    return;
+  }
+
+  const user = req.user;
+
+  if (!user) {
+    sendError(res, 401, 'UNAUTHORIZED', 'Authentication required.');
+    return;
+  }
+
+  const result = await updateBookAsOwner(
+    idParsed.data,
+    user.userId,
+    bodyParsed.data,
+  );
+
+  switch (result.type) {
+    case 'not_found':
+      sendError(res, 404, 'NOT_FOUND', 'Book not found.');
+      return;
+    case 'forbidden':
+      sendError(res, 403, 'FORBIDDEN', 'You can only edit books you added.');
+      return;
+    case 'conflict':
+      sendError(
+        res,
+        409,
+        'CONFLICT',
+        `This book has ${result.activeBorrows} active borrow(s). Total copies cannot be lower than that.`,
+      );
+      return;
+    case 'ok':
+      sendSuccess(res, result.book);
+      return;
+  }
 });
 
 booksRouter.get('/', async (req, res) => {

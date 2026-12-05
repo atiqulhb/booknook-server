@@ -47,6 +47,13 @@ export const createBookSchema = z.object({
     .max(99, 'Total copies cannot exceed 99.'),
 });
 
+export const updateBookSchema = createBookSchema
+  .partial()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'Provide at least one field to update.',
+  });
+
 export type BookCategory = z.infer<typeof bookCategorySchema>;
 export type ListBooksQuery = z.infer<typeof listBooksQuerySchema>;
 export type CreateBookInput = z.infer<typeof createBookSchema>;
+export type UpdateBookInput = z.infer<typeof updateBookSchema>;
