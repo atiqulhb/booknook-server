@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { booksRouter } from './routes/books.js';
+import { borrowsRouter } from './routes/borrows.js';
 
 export function createApp() {
   const app = express();
@@ -40,6 +41,7 @@ export function createApp() {
   );
 
   app.use('/books', booksRouter);
+  app.use('/borrows', borrowsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
