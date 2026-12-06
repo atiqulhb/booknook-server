@@ -40,8 +40,24 @@ export function createApp() {
     }),
   );
 
-  app.use('/books', booksRouter);
-  app.use('/borrows', borrowsRouter);
+  const writeLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 60,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    skip: (req) =>
+      req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS',
+    message: {
+      success: false,
+      error: {
+        code: 'RATE_LIMITED',
+        message: 'Too many write requests. Please slow down and try again.',
+      },
+    },
+  });
+
+  app.use('/books', writeLimiter, booksRouter);
+  app.use('/borrows', writeLimiter, borrowsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

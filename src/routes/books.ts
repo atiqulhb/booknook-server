@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth } from '../middleware/auth.js';
+import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import {
   createBookSchema,
   listBooksQuerySchema,
@@ -143,7 +143,7 @@ booksRouter.delete('/:id', requireAuth, async (req, res) => {
   }
 });
 
-booksRouter.get('/', async (req, res) => {
+booksRouter.get('/', optionalAuth, async (req, res) => {
   const parsed = listBooksQuerySchema.safeParse(req.query);
 
   if (!parsed.success) {
@@ -151,7 +151,12 @@ booksRouter.get('/', async (req, res) => {
     return;
   }
 
-  const books = await listBooks(parsed.data);
+  if (parsed.data.mine && !req.user) {
+    sendError(res, 401, 'UNAUTHORIZED', 'Sign in to view your books.');
+    return;
+  }
+
+  const books = await listBooks(parsed.data, req.user?.userId);
   sendSuccess(res, books);
 });
 

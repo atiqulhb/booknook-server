@@ -30,8 +30,12 @@ export function booksCollection() {
   return getDb().collection<BookDocument>('books');
 }
 
-export async function listBooks(query: ListBooksQuery) {
+export async function listBooks(query: ListBooksQuery, userId?: string) {
   const filter: Filter<BookDocument> = {};
+
+  if (query.mine) {
+    (filter as Record<string, unknown>)['addedBy.userId'] = userId;
+  }
 
   if (query.category) {
     filter.category = query.category;
