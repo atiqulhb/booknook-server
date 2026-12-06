@@ -143,3 +143,39 @@ export async function updateBookAsOwner(
 
   return { type: 'ok', book: updated };
 }
+
+export type DeleteBookResult =
+  | { type: 'not_found' }
+  | { type: 'forbidden' }
+  | { type: 'conflict'; activeBorrows: number }
+  | { type: 'ok' };
+
+export async function deleteBookAsOwner(
+  id: string,
+  userId: string,
+): Promise<DeleteBookResult> {
+  const bookId = new ObjectId(id);
+  const existing = await booksCollection().findOne({ _id: bookId });
+
+  if (!existing) {
+    return { type: 'not_found' };
+  }
+
+  if (existing.addedBy.userId !== userId) {
+    return { type: 'forbidden' };
+  }
+
+  const activeBorrows = await countActiveBorrows(bookId);
+
+  if (activeBorrows > 0) {
+    return { type: 'conflict', activeBorrows };
+  }
+
+  const result = await booksCollection().deleteOne({ _id: bookId });
+
+  if (result.deletedCount === 0) {
+    return { type: 'not_found' };
+  }
+
+  return { type: 'ok' };
+}

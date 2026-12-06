@@ -8,6 +8,7 @@ import {
 } from '../schemas/book.js';
 import {
   createBook,
+  deleteBookAsOwner,
   findBookById,
   listBooks,
   updateBookAsOwner,
@@ -100,6 +101,44 @@ booksRouter.patch('/:id', requireAuth, async (req, res) => {
       return;
     case 'ok':
       sendSuccess(res, result.book);
+      return;
+  }
+});
+
+booksRouter.delete('/:id', requireAuth, async (req, res) => {
+  const idParsed = objectIdSchema.safeParse(req.params.id);
+
+  if (!idParsed.success) {
+    sendError(res, 400, 'VALIDATION_ERROR', 'Invalid book id.');
+    return;
+  }
+
+  const user = req.user;
+
+  if (!user) {
+    sendError(res, 401, 'UNAUTHORIZED', 'Authentication required.');
+    return;
+  }
+
+  const result = await deleteBookAsOwner(idParsed.data, user.userId);
+
+  switch (result.type) {
+    case 'not_found':
+      sendError(res, 404, 'NOT_FOUND', 'Book not found.');
+      return;
+    case 'forbidden':
+      sendError(res, 403, 'FORBIDDEN', 'You can only delete books you added.');
+      return;
+    case 'conflict':
+      sendError(
+        res,
+        409,
+        'CONFLICT',
+        `This book has ${result.activeBorrows} active borrow(s) and cannot be deleted until all copies are returned.`,
+      );
+      return;
+    case 'ok':
+      sendSuccess(res, { id: idParsed.data });
       return;
   }
 });
