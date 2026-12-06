@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
+import { objectIdSchema } from '../schemas/book.js';
 import { borrowSchema } from '../schemas/borrow.js';
-import { createBorrow } from '../services/borrows.js';
+import { createBorrow, listActiveBorrows, returnBorrow } from '../services/borrows.js';
 import { sendError, sendSuccess } from '../utils/http.js';
 
 export const borrowsRouter = Router();
@@ -41,6 +42,48 @@ borrowsRouter.post('/', requireAuth, async (req, res) => {
       return;
     case 'ok':
       sendSuccess(res, { borrow: result.borrow, book: result.book }, 201);
+      return;
+  }
+});
+
+borrowsRouter.get('/', requireAuth, async (req, res) => {
+  const user = req.user;
+
+  if (!user) {
+    sendError(res, 401, 'UNAUTHORIZED', 'Authentication required.');
+    return;
+  }
+
+  const borrows = await listActiveBorrows(user.userId);
+  sendSuccess(res, borrows);
+});
+
+borrowsRouter.delete('/:id', requireAuth, async (req, res) => {
+  const idParsed = objectIdSchema.safeParse(req.params.id);
+
+  if (!idParsed.success) {
+    sendError(res, 400, 'VALIDATION_ERROR', 'Invalid borrow id.');
+    return;
+  }
+
+  const user = req.user;
+
+  if (!user) {
+    sendError(res, 401, 'UNAUTHORIZED', 'Authentication required.');
+    return;
+  }
+
+  const result = await returnBorrow(user.userId, idParsed.data);
+
+  switch (result.type) {
+    case 'not_found':
+      sendError(res, 404, 'NOT_FOUND', 'Borrow record not found.');
+      return;
+    case 'already_returned':
+      sendError(res, 409, 'CONFLICT', 'This book has already been returned.');
+      return;
+    case 'ok':
+      sendSuccess(res, { borrow: result.borrow, book: result.book });
       return;
   }
 });

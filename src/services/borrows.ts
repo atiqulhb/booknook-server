@@ -103,3 +103,76 @@ export async function createBorrow(
     throw error;
   }
 }
+
+export type BorrowWithBook = WithId<BorrowDocument> & {
+  book: WithId<BookDocument> | null;
+};
+
+export async function listActiveBorrows(userId: string): Promise<BorrowWithBook[]> {
+  const active = await borrowsCollection()
+    .find({ userId, status: 'active' })
+    .sort({ borrowedAt: -1 })
+    .toArray();
+
+  if (active.length === 0) {
+    return [];
+  }
+
+  const bookIds = [...new Set(active.map((borrow) => borrow.bookId.toString()))];
+  const books = await booksCollection()
+    .find({ _id: { $in: bookIds.map((id) => new ObjectId(id)) } })
+    .toArray();
+
+  const booksById = new Map(books.map((book) => [book._id.toString(), book]));
+
+  return active.map((borrow) => ({
+    ...borrow,
+    book: booksById.get(borrow.bookId.toString()) ?? null,
+  }));
+}
+
+export type ReturnBorrowResult =
+  | { type: 'not_found' }
+  | { type: 'already_returned' }
+  | { type: 'ok'; borrow: WithId<BorrowDocument>; book: WithId<BookDocument> | null };
+
+export async function returnBorrow(
+  userId: string,
+  borrowId: string,
+): Promise<ReturnBorrowResult> {
+  const id = new ObjectId(borrowId);
+
+  // Atomic transition: only one request can flip an active borrow to returned.
+  const borrow = await borrowsCollection().findOneAndUpdate(
+    { _id: id, userId, status: 'active' },
+    {
+      $set: {
+        status: 'returned',
+        returnedAt: new Date(),
+      },
+    },
+    { returnDocument: 'after' },
+  );
+
+  if (!borrow) {
+    const existing = await borrowsCollection().findOne({ _id: id, userId });
+
+    return existing ? { type: 'already_returned' } : { type: 'not_found' };
+  }
+
+  // Put the copy back, but never let availableCopies exceed totalCopies.
+  await booksCollection().updateOne(
+    {
+      _id: borrow.bookId,
+      $expr: { $lt: ['$availableCopies', '$totalCopies'] },
+    },
+    {
+      $inc: { availableCopies: 1 },
+      $set: { updatedAt: new Date() },
+    },
+  );
+
+  const book = await booksCollection().findOne({ _id: borrow.bookId });
+
+  return { type: 'ok', borrow, book };
+}
