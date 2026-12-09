@@ -6,11 +6,10 @@ catalog, add their own books, borrow copies, and return them.
 Built with **Express 5**, **TypeScript**, **MongoDB Atlas**, and **Better Auth
 JWT verification**.
 
-- **Client repository:** https://github.com/YOUR_USERNAME/booknook-client
+- **Client repository:** https://github.com/atiqulhb/booknook-client
 - **Live API:** https://YOUR-API-URL.onrender.com
 
-> Replace the two links above and the live URL in the root README after
-> deployment.
+> Replace the live API URL above after deployment.
 
 ---
 
