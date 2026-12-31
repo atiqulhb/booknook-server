@@ -7,9 +7,8 @@ Built with **Express 5**, **TypeScript**, **MongoDB Atlas**, and **Better Auth
 JWT verification**.
 
 - **Client repository:** https://github.com/atiqulhb/booknook-client
-- **Live API:** https://YOUR-API-URL.onrender.com
-
-> Replace the live API URL above after deployment.
+- **Live API:** https://booknook-server-s51y.onrender.com
+- **Live client:** https://booknook-client-i3lq.vercel.app
 
 ---
 
@@ -308,7 +307,11 @@ Success (`201`):
     "borrow": {
       "_id": "64b7f1a2c3d4e5f6a7b8d001",
       "bookId": "64b7f1a2c3d4e5f6a7b8c901",
+      "bookTitleSnapshot": "The Hobbit",
+      "bookImageSnapshot": "https://covers.openlibrary.org/b/isbn/9780547928227-L.jpg?default=false",
       "userId": "user_123",
+      "userNameSnapshot": "Atique",
+      "userEmailSnapshot": "atique@example.com",
       "borrowedAt": "2026-12-06T00:00:00.000Z",
       "dueAt": "2026-12-13T00:00:00.000Z",
       "returnedAt": null,
@@ -318,6 +321,10 @@ Success (`201`):
   }
 }
 ```
+
+The title/image and borrower name/email are stored as snapshots when the loan is
+created. `dueAt` is the return date shown in the UI, and `returnedAt` is filled
+in when the copy comes back.
 
 Responses: `201`, `400`, `401`, `404` (book missing), `409` (already borrowed or
 no copies available).
@@ -403,13 +410,16 @@ Environment variables:
 NODE_ENV=production
 MONGODB_URI=<atlas connection string>
 MONGODB_DB=booknook
-BETTER_AUTH_URL=https://your-client.vercel.app
-CLIENT_ORIGIN=https://your-client.vercel.app
+BETTER_AUTH_URL=https://booknook-client-i3lq.vercel.app
+CLIENT_ORIGIN=https://booknook-client-i3lq.vercel.app
 BORROW_DAYS=7
 ```
 
 `BETTER_AUTH_URL` must be the deployed client origin so token issuer and
-audience match. Restart the API after changing environment variables.
+audience match, and `CLIENT_ORIGIN` must allow that same origin. Restart the API
+after changing environment variables. If `/api/auth/jwks` (on the client)
+returns `500`, the API cannot verify any tokens until the client's Better Auth
+and MongoDB configuration is fixed.
 
 ---
 

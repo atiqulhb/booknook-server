@@ -7,11 +7,21 @@ export type BorrowStatus = 'active' | 'returned';
 
 export type BorrowDocument = {
   bookId: ObjectId;
+  bookTitleSnapshot: string;
+  bookImageSnapshot: string;
   userId: string;
+  userNameSnapshot: string;
+  userEmailSnapshot: string;
   borrowedAt: Date;
   dueAt: Date;
   returnedAt: Date | null;
   status: BorrowStatus;
+};
+
+export type BorrowerSnapshot = {
+  userId: string;
+  name?: string | undefined;
+  email?: string | undefined;
 };
 
 export function borrowsCollection() {
@@ -36,9 +46,10 @@ export type CreateBorrowResult =
   | { type: 'ok'; borrow: WithId<BorrowDocument>; book: WithId<BookDocument> };
 
 export async function createBorrow(
-  userId: string,
+  borrower: BorrowerSnapshot,
   bookId: string,
 ): Promise<CreateBorrowResult> {
+  const { userId } = borrower;
   const objectId = new ObjectId(bookId);
 
   const existing = await borrowsCollection().findOne({
@@ -74,7 +85,11 @@ export async function createBorrow(
 
   const borrow: BorrowDocument = {
     bookId: objectId,
+    bookTitleSnapshot: book.title,
+    bookImageSnapshot: book.imageUrl,
     userId,
+    userNameSnapshot: borrower.name ?? 'BookNook member',
+    userEmailSnapshot: borrower.email ?? '',
     borrowedAt,
     dueAt,
     returnedAt: null,

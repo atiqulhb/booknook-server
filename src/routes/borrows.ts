@@ -28,7 +28,14 @@ borrowsRouter.post('/', requireAuth, async (req, res) => {
     return;
   }
 
-  const result = await createBorrow(user.userId, parsed.data.bookId);
+  const result = await createBorrow(
+    {
+      userId: user.userId,
+      name: user.name,
+      email: user.email,
+    },
+    parsed.data.bookId,
+  );
 
   switch (result.type) {
     case 'not_found':
